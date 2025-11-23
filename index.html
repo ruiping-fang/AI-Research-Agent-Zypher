@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Research Agent</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+
+      .container {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        max-width: 900px;
+        width: 100%;
+        padding: 40px;
+      }
+
+      h1 {
+        color: #333;
+        margin-bottom: 10px;
+        text-align: center;
+        font-size: 28px;
+      }
+
+      .subtitle {
+        text-align: center;
+        color: #666;
+        margin-bottom: 30px;
+      }
+
+      .input-group {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 30px;
+      }
+
+      input {
+        flex: 1;
+        padding: 12px 16px;
+        border: 2px solid #e0e0e0;
+        border-radius: 8px;
+        font-size: 16px;
+        transition: border-color 0.3s;
+      }
+
+      input:focus {
+        outline: none;
+        border-color: #667eea;
+      }
+
+      button {
+        padding: 12px 28px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: transform 0.2s, box-shadow 0.2s;
+      }
+
+      button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+      }
+
+      button:active {
+        transform: translateY(0);
+      }
+
+      button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
+      .response-box {
+        background: #f8f9fa;
+        border-left: 4px solid #667eea;
+        padding: 20px;
+        border-radius: 8px;
+        line-height: 1.8;
+        color: #333;
+        max-height: 600px;
+        overflow-y: auto;
+        display: none;
+      }
+
+      .response-box.show {
+        display: block;
+      }
+
+      .response-box.error {
+        background: #ffebee;
+        border-left-color: #f44336;
+        color: #c62828;
+      }
+
+      .response-box h1,
+      .response-box h2,
+      .response-box h3 {
+        margin: 18px 0 10px 0;
+        color: #222;
+        font-weight: 600;
+      }
+
+      .response-box h1 {
+        font-size: 24px;
+        border-bottom: 2px solid #667eea;
+        padding-bottom: 10px;
+      }
+
+      .response-box h2 {
+        font-size: 20px;
+        color: #667eea;
+      }
+
+      .response-box h3 {
+        font-size: 18px;
+      }
+
+      .response-box p {
+        margin: 12px 0;
+      }
+
+      .response-box ul,
+      .response-box ol {
+        margin: 12px 0 12px 25px;
+      }
+
+      .response-box li {
+        margin: 6px 0;
+      }
+
+      .response-box strong {
+        color: #667eea;
+        font-weight: 700;
+      }
+
+      .response-box code {
+        background: #e8eef7;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-family: "Monaco", "Courier New", monospace;
+        font-size: 14px;
+        color: #d73a49;
+      }
+
+      .response-box pre {
+        background: #2d2d2d;
+        color: #f8f8f2;
+        padding: 12px;
+        border-radius: 6px;
+        overflow-x: auto;
+        margin: 12px 0;
+      }
+
+      .response-box pre code {
+        background: none;
+        padding: 0;
+        color: inherit;
+      }
+
+      .loading {
+        text-align: center;
+        color: #667eea;
+        font-weight: 600;
+        display: none;
+      }
+
+      .loading.show {
+        display: block;
+      }
+
+      .spinner {
+        display: inline-block;
+        width: 20px;
+        height: 20px;
+        border: 3px solid #f3f3f3;
+        border-top: 3px solid #667eea;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin-right: 10px;
+      }
+
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🔍 Research Agent</h1>
+      <p class="subtitle">
+        Ask anything and get AI-powered research with real-time web search
+      </p>
+
+      <div class="input-group">
+        <input
+          type="text"
+          id="prompt"
+          placeholder="Ask me anything... e.g., 'What are the latest AI breakthroughs?'"
+        />
+        <button id="searchBtn">Search</button>
+      </div>
+
+      <div id="loading" class="loading">
+        <div class="spinner"></div>
+        <span>Researching...</span>
+      </div>
+
+      <div id="response" class="response-box"></div>
+    </div>
+
+    <script>
+      // ============ API ============
+      class ResearchAPI {
+        async search(prompt) {
+          const response = await fetch("/api/research", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt }),
+          });
+
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+
+          return await response.json();
+        }
+      }
+
+      // ============ UI  ============
+      class UIManager {
+        constructor(ids) {
+          this.promptInput = document.getElementById(ids.prompt);
+          this.searchBtn = document.getElementById(ids.searchBtn);
+          this.responseBox = document.getElementById(ids.response);
+          this.loadingBox = document.getElementById(ids.loading);
+        }
+
+        showLoading() {
+          this.loadingBox.classList.add("show");
+          this.responseBox.classList.remove("show", "error");
+          this.searchBtn.disabled = true;
+        }
+
+        hideLoading() {
+          this.loadingBox.classList.remove("show");
+          this.searchBtn.disabled = false;
+        }
+
+        showResponse(html, isError = false) {
+          this.responseBox.innerHTML = html;
+          this.responseBox.classList.toggle("error", isError);
+          this.responseBox.classList.add("show");
+        }
+
+        getPrompt() {
+          return this.promptInput.value.trim();
+        }
+
+        clearPrompt() {
+          this.promptInput.value = "";
+        }
+      }
+
+      // ============ 应用初始化 ============
+      const api = new ResearchAPI();
+      const ui = new UIManager({
+        prompt: "prompt",
+        searchBtn: "searchBtn",
+        response: "response",
+        loading: "loading",
+      });
+
+      // 绑定事件
+      document.getElementById("searchBtn").addEventListener("click", search);
+      document.getElementById("prompt").addEventListener("keypress", (e) => {
+        if (e.key === "Enter") search();
+      });
+
+      // 搜索处理函数
+      async function search() {
+        const prompt = ui.getPrompt();
+
+        if (!prompt) {
+          alert("Please enter a research question");
+          return;
+        }
+
+        ui.showLoading();
+
+        try {
+          const data = await api.search(prompt);
+
+          if (data.error) {
+            ui.showResponse(
+              `<p><strong>❌ Error:</strong> ${data.error}</p>`,
+              true
+            );
+          } else {
+            ui.showResponse(marked.parse(data.response), false);
+          }
+
+          ui.clearPrompt();
+        } catch (error) {
+          ui.showResponse(
+            `<p><strong>❌ Error:</strong> ${error.message}</p>`,
+            true
+          );
+        } finally {
+          ui.hideLoading();
+        }
+      }
+    </script>
+  </body>
+</html>
